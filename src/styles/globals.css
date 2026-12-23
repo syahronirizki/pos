@@ -1,0 +1,444 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Core Colors - Professional Blue Theme */
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    
+    --primary: 221 83% 53%;
+    --primary-foreground: 210 40% 98%;
+    
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 221 83% 53%;
+    
+    --radius: 0.5rem;
+    
+    /* POS Semantic Colors */
+    --pos-success: 142 76% 36%;
+    --pos-success-foreground: 355 7% 97%;
+    --pos-warning: 38 92% 50%;
+    --pos-warning-foreground: 48 96% 89%;
+    --pos-info: 199 89% 48%;
+    --pos-info-foreground: 210 40% 98%;
+    
+    /* Typography */
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 224.3 76.3% 48%;
+    
+    /* POS Semantic Colors - Dark */
+    --pos-success: 142 70% 45%;
+    --pos-success-foreground: 355 7% 97%;
+    --pos-warning: 38 92% 55%;
+    --pos-warning-foreground: 48 96% 89%;
+    --pos-info: 199 89% 55%;
+    --pos-info-foreground: 210 40% 98%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  /* Focus visible for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+  
+  /* Selection colors */
+  ::selection {
+    @apply bg-primary/20 text-primary-foreground;
+  }
+  
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-foreground/30 rounded-full hover:bg-muted-foreground/50;
+  }
+  
+  ::-webkit-scrollbar-corner {
+    @apply bg-transparent;
+  }
+  
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* POS-specific component utilities */
+  .pos-grid {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+  
+  @media (min-width: 640px) {
+    .pos-grid {
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
+  }
+  
+  @media (min-width: 1024px) {
+    .pos-grid {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+  }
+  
+  .pos-product-card {
+    @apply relative flex flex-col items-center gap-2 p-4 bg-card border border-border rounded-xl 
+           transition-all duration-150 ease-out 
+           hover:shadow-pos-card-hover hover:border-primary/50
+           active:scale-[0.98] active:bg-accent
+           focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+  
+  .pos-product-card-image {
+    @apply aspect-square w-full object-cover rounded-lg bg-muted;
+  }
+  
+  .pos-cart-item {
+    @apply flex items-center gap-3 p-3 bg-card border border-border rounded-lg;
+  }
+  
+  .pos-button-primary {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg 
+           bg-primary text-primary-foreground font-medium 
+           transition-colors duration-100 
+           hover:bg-primary/90 active:bg-primary 
+           disabled:pointer-events-none disabled:opacity-50
+           focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+  
+  .pos-button-danger {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg 
+           bg-destructive text-destructive-foreground font-medium 
+           transition-colors duration-100 
+           hover:bg-destructive/90 active:bg-destructive 
+           disabled:pointer-events-none disabled:opacity-50
+           focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+  
+  .pos-button-ghost {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg 
+           font-medium 
+           transition-colors duration-100 
+           hover:bg-accent hover:text-accent-foreground 
+           disabled:pointer-events-none disabled:opacity-50
+           focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+  
+  .pos-input {
+    @apply flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 
+           text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium 
+           placeholder:text-muted-foreground 
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  
+  .pos-label {
+    @apply text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70;
+  }
+  
+  .pos-badge {
+    @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors 
+           focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2;
+  }
+  
+  .pos-badge-success {
+    @apply pos-badge border-transparent bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400;
+  }
+  
+  .pos-badge-warning {
+    @apply pos-badge border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400;
+  }
+  
+  .pos-badge-destructive {
+    @apply pos-badge border-transparent bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400;
+  }
+  
+  .pos-badge-info {
+    @apply pos-badge border-transparent bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400;
+  }
+  
+  .pos-badge-secondary {
+    @apply pos-badge border-transparent bg-secondary text-secondary-foreground;
+  }
+  
+  .pos-card {
+    @apply rounded-xl border bg-card text-card-foreground shadow-pos-card;
+  }
+  
+  .pos-card-header {
+    @apply flex flex-col space-y-1.5 p-6;
+  }
+  
+  .pos-card-title {
+    @apply text-xl font-semibold leading-none tracking-tight;
+  }
+  
+  .pos-card-description {
+    @apply text-sm text-muted-foreground;
+  }
+  
+  .pos-card-content {
+    @apply p-6 pt-0;
+  }
+  
+  .pos-card-footer {
+    @apply flex items-center p-6 pt-0;
+  }
+  
+  .pos-separator {
+    @apply shrink-0 bg-border;
+  }
+  
+  .pos-skeleton {
+    @apply animate-pulse rounded-lg bg-muted;
+  }
+  
+  .pos-table-container {
+    @apply w-full overflow-auto;
+  }
+  
+  .pos-table {
+    @apply w-full caption-bottom text-sm;
+  }
+  
+  .pos-table-header {
+    @apply [&_tr]:border-b;
+  }
+  
+  .pos-table-body {
+    @apply [&_tr:last-child]:border-0;
+  }
+  
+  .pos-table-row {
+    @apply border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted;
+  }
+  
+  .pos-table-head {
+    @apply h-12 px-4 text-left align-middle font-medium text-muted-foreground 
+           [&:has([role=checkbox])]:pr-0;
+  }
+  
+  .pos-table-cell {
+    @apply p-4 align-middle [&:has([role=checkbox])]:pr-0;
+  }
+  
+  .pos-table-caption {
+    @apply mt-4 text-sm text-muted-foreground;
+  }
+  
+  /* POS Terminal Specific */
+  .pos-terminal {
+    @apply h-screen flex flex-col overflow-hidden;
+  }
+  
+  .pos-terminal-header {
+    @apply flex items-center justify-between px-4 py-3 bg-card border-b border-border 
+           sticky top-0 z-10;
+  }
+  
+  .pos-terminal-main {
+    @apply flex-1 flex overflow-hidden;
+  }
+  
+  .pos-terminal-sidebar {
+    @apply w-80 flex flex-col border-r border-border bg-background;
+  }
+  
+  .pos-terminal-content {
+    @apply flex-1 overflow-y-auto p-4;
+  }
+  
+  .pos-terminal-cart {
+    @apply w-96 flex flex-col border-l border-border bg-card;
+  }
+  
+  .pos-category-tabs {
+    @apply flex gap-1 overflow-x-auto pb-2 px-2 -mx-2;
+  }
+  
+  .pos-category-tab {
+    @apply whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium 
+           transition-colors duration-100
+           hover:bg-accent hover:text-accent-foreground
+           data-[state=active]:bg-primary data-[state=active]:text-primary-foreground;
+  }
+  
+  .pos-payment-method {
+    @apply flex items-center gap-3 p-4 rounded-lg border border-border bg-background 
+           transition-all duration-150
+           hover:border-primary/50 hover:shadow-pos-card-hover
+           data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-pos-card-hover;
+  }
+  
+  .pos-receipt {
+    @apply max-w-xs mx-auto p-6 font-mono text-sm leading-relaxed;
+  }
+  
+  .pos-receipt-header {
+    @apply text-center border-b border-border pb-4 mb-4;
+  }
+  
+  .pos-receipt-body {
+    @apply space-y-2;
+  }
+  
+  .pos-receipt-line {
+    @apply flex justify-between;
+  }
+  
+  .pos-receipt-total {
+    @apply border-t border-border pt-2 flex justify-between font-bold text-lg;
+  }
+  
+  .pos-receipt-footer {
+    @apply mt-4 text-center text-xs text-muted-foreground border-t border-border pt-4;
+  }
+}
+
+@layer utilities {
+  /* Text utilities */
+  .text-balance {
+    text-wrap: balance;
+  }
+  
+  .text-pretty {
+    text-wrap: pretty;
+  }
+  
+  /* Layout utilities */
+  .flex-center {
+    @apply flex items-center justify-center;
+  }
+  
+  .flex-between {
+    @apply flex items-center justify-between;
+  }
+  
+  .grid-auto-fit {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+  
+  /* Scroll utilities */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  /* Print utilities */
+  .print-hidden {
+    @media print {
+      display: none !important;
+    }
+  }
+  
+  .print-only {
+    @media screen {
+      display: none !important;
+    }
+  }
+}
+
+/* POS-specific print styles */
+@media print {
+  .pos-receipt-print {
+    @apply max-w-xs mx-auto p-0 font-mono text-sm;
+  }
+  
+  .pos-receipt-print .pos-receipt-header {
+    @apply border-b border-black pb-2 mb-2;
+  }
+  
+  .pos-receipt-print .pos-receipt-total {
+    @apply border-t border-black pt-2 font-bold;
+  }
+  
+  body {
+    @apply bg-white text-black;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+}

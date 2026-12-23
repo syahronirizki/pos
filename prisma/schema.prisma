@@ -1,0 +1,1048 @@
+// Prisma Schema for Modern POS Application
+// Generated with domain modeling best practices
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  SUPER_ADMIN
+  OWNER
+  MANAGER
+  CASHIER
+  INVENTORY_STAFF
+}
+
+enum Permission {
+  USER_CREATE
+  USER_READ
+  USER_UPDATE
+  USER_DELETE
+  ROLE_MANAGE
+  PERMISSION_MANAGE
+  BRANCH_CREATE
+  BRANCH_READ
+  BRANCH_UPDATE
+  BRANCH_DELETE
+  PRODUCT_CREATE
+  PRODUCT_READ
+  PRODUCT_UPDATE
+  PRODUCT_DELETE
+  PRODUCT_ARCHIVE
+  PRODUCT_BULK_IMPORT
+  PRODUCT_BULK_EXPORT
+  INVENTORY_READ
+  INVENTORY_ADJUST
+  INVENTORY_TRANSFER
+  INVENTORY_OPNAME
+  INVENTORY_PURCHASE_ORDER
+  INVENTORY_RECEIVE
+  INVENTORY_VALUATION
+  TRANSACTION_CREATE
+  TRANSACTION_READ
+  TRANSACTION_HOLD
+  TRANSACTION_RESUME
+  TRANSACTION_CANCEL
+  TRANSACTION_REFUND
+  TRANSACTION_VOID
+  TRANSACTION_REPRINT
+  PAYMENT_PROCESS
+  PAYMENT_REFUND
+  PAYMENT_RECONCILE
+  CUSTOMER_CREATE
+  CUSTOMER_READ
+  CUSTOMER_UPDATE
+  CUSTOMER_DELETE
+  CUSTOMER_LOYALTY
+  EMPLOYEE_CREATE
+  EMPLOYEE_READ
+  EMPLOYEE_UPDATE
+  EMPLOYEE_DELETE
+  EMPLOYEE_SHIFT_MANAGE
+  REPORT_SALES
+  REPORT_INVENTORY
+  REPORT_FINANCIAL
+  REPORT_EMPLOYEE
+  REPORT_EXPORT
+  SETTINGS_GENERAL
+  SETTINGS_TAX
+  SETTINGS_PAYMENT
+  SETTINGS_RECEIPT
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+  DISCONTINUED
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  HELD
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  VOIDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethodType {
+  CASH
+  QRIS
+  DEBIT_CARD
+  CREDIT_CARD
+  BANK_TRANSFER
+  E_WALLET
+  OTHER
+}
+
+enum InventoryMovementType {
+  SALE
+  PURCHASE_RECEIPT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  TRANSFER_OUT
+  TRANSFER_IN
+  RETURN
+  OPNAME
+  WRITE_OFF
+  OPENING_STOCK
+}
+
+enum StockTransferStatus {
+  REQUESTED
+  DISPATCHED
+  RECEIVED
+  CANCELLED
+  DISCREPANCY
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+  RECONCILED
+  DISCREPANCY
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  BUY_X_GET_Y
+  TIERED_VOLUME
+}
+
+enum CustomerMembershipLevel {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  FAILED_LOGIN
+  PASSWORD_CHANGE
+  PERMISSION_CHANGE
+  DATA_EXPORT
+  BULK_OPERATION
+}
+
+// ============================================
+// CORE MODELS
+// ============================================
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  address   String?
+  phone     String?
+  email     String?
+  website   String?
+  taxId     String?
+  currency  String   @default("IDR")
+  timezone  String   @default("Asia/Jakarta")
+  settings  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branches             Branch[]
+  users                User[]
+  employees            Employee[]
+  products             Product[]
+  categories           Category[]
+  customers            Customer[]
+  suppliers            Supplier[]
+  inventory            Inventory[]
+  inventoryMovements   InventoryMovement[]
+  stockTransfers       StockTransfer[]
+  purchaseOrders       PurchaseOrder[]
+  transactions         Transaction[]
+  payments             Payment[]
+  refunds              Refund[]
+  cashierShifts        CashierShift[]
+  discounts            Discount[]
+  transactionDiscounts TransactionDiscount[]
+  appSettings          Setting[]
+  auditLogs            AuditLog[]
+  loyaltyPointHistory  LoyaltyPointHistory[]
+  notifications        Notification[]
+  Role                 Role[]
+
+  @@index([slug])
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  code      String
+  address   String?
+  phone     String?
+  email     String?
+  isActive  Boolean  @default(true)
+  isMain    Boolean  @default(false)
+  settings  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees         Employee[]
+  inventories       Inventory[]
+  transactions      Transaction[]
+  shifts            CashierShift[]
+  stockTransfersOut StockTransfer[]     @relation("SourceBranch")
+  stockTransfersIn  StockTransfer[]     @relation("DestinationBranch")
+  purchaseOrders    PurchaseOrder[]
+  InventoryMovement InventoryMovement[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  isSystem    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees   Employee[]
+  permissions PermissionAssignment[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  tenantId       String
+  email          String
+  emailVerified  DateTime?
+  passwordHash   String?
+  name           String?
+  image          String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee     Employee?
+  sessions     Session[]
+  auditLogs    AuditLog[]
+  shiftActions CashierShiftAction[]
+  Notification Notification[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, isActive])
+  @@index([email])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Employee {
+  id              String    @id @default(cuid())
+  tenantId        String
+  branchId        String?
+  userId          String?   @unique
+  employeeCode    String
+  firstName       String
+  lastName        String
+  phone           String?
+  address         String?
+  hireDate        DateTime?
+  terminationDate DateTime?
+  isActive        Boolean   @default(true)
+  roleId          String
+  pinHash         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant                 Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch                 Branch?               @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  user                   User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  role                   Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  transactions           Transaction[]         @relation("EmployeeTransactions")
+  shifts                 CashierShift[]
+  shiftActions           CashierShiftAction[]
+  auditLogs              AuditLog[]
+  requestedTransfers     StockTransfer[]       @relation("StockTransferRequestedBy")
+  dispatchedTransfers    StockTransfer[]       @relation("StockTransferDispatchedBy")
+  receivedTransfers      StockTransfer[]       @relation("StockTransferReceivedBy")
+  createdPurchaseOrders  PurchaseOrder[]       @relation("PurchaseOrderCreatedBy")
+  approvedPurchaseOrders PurchaseOrder[]       @relation("PurchaseOrderApprovedBy")
+  inventoryMovements     InventoryMovement[]   @relation("InventoryMovementPerformedBy")
+  loyaltyPointHistory    LoyaltyPointHistory[] @relation("LoyaltyPointHistoryPerformedBy")
+  refunds                Refund[]              @relation("RefundProcessedBy")
+  notifications          Notification[]        @relation("NotificationEmployee")
+  cancelledTransactions  Transaction[]         @relation("CancelledTransactions")
+
+  @@unique([tenantId, employeeCode])
+  @@index([tenantId, branchId, isActive])
+  @@index([userId])
+}
+
+model PermissionAssignment {
+  id         String     @id @default(cuid())
+  roleId     String
+  permission Permission
+  createdAt  DateTime   @default(now())
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permission])
+}
+
+// ============================================
+// PRODUCT & CATALOG
+// ============================================
+
+model Category {
+  id          String   @id @default(cuid())
+  tenantId    String
+  parentId    String?
+  name        String
+  description String?
+  image       String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  taxRate     Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+  products Product[]
+
+  @@unique([tenantId, name, parentId])
+  @@index([tenantId, parentId, isActive])
+}
+
+model Product {
+  id                 String        @id @default(cuid())
+  tenantId           String
+  categoryId         String?
+  sku                String
+  barcode            String?
+  name               String
+  description        String?
+  image              String?
+  costPrice          Decimal       @db.Decimal(15, 2)
+  sellingPrice       Decimal       @db.Decimal(15, 2)
+  compareAtPrice     Decimal?      @db.Decimal(15, 2)
+  status             ProductStatus @default(ACTIVE)
+  trackInventory     Boolean       @default(true)
+  allowNegativeStock Boolean       @default(false)
+  lowStockThreshold  Int           @default(10)
+  weight             Decimal?      @db.Decimal(8, 3)
+  dimensions         Json?
+  tags               String[]
+  sortOrder          Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category           Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants           ProductVariant[]
+  images             ProductImage[]
+  inventories        Inventory[]
+  transactionItems   TransactionItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  StockTransferItem  StockTransferItem[]
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, status, categoryId])
+  @@index([tenantId, name])
+  @@index([barcode])
+}
+
+model ProductVariant {
+  id                String   @id @default(cuid())
+  productId         String
+  sku               String
+  barcode           String?
+  name              String
+  attributes        Json
+  costPrice         Decimal  @db.Decimal(15, 2)
+  sellingPrice      Decimal  @db.Decimal(15, 2)
+  compareAtPrice    Decimal? @db.Decimal(15, 2)
+  trackInventory    Boolean  @default(true)
+  lowStockThreshold Int      @default(5)
+  weight            Decimal? @db.Decimal(8, 3)
+  sortOrder         Int      @default(0)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  product            Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventories        Inventory[]
+  transactionItems   TransactionItem[]
+  stockTransferItems StockTransferItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+
+  @@unique([productId, sku])
+  @@unique([productId, barcode])
+  @@index([productId, isActive])
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  altText   String?
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+// ============================================
+// INVENTORY
+// ============================================
+
+model Inventory {
+  id            String    @id @default(cuid())
+  tenantId      String
+  branchId      String
+  productId     String
+  variantId     String?
+  quantity      Decimal   @default(0) @db.Decimal(15, 3)
+  reservedQty   Decimal   @default(0) @db.Decimal(15, 3)
+  lastCountedAt DateTime?
+  lastCountedBy String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product   Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant?     @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  movements InventoryMovement[]
+
+  @@unique([branchId, productId, variantId])
+  @@index([tenantId, branchId])
+  @@index([productId, variantId])
+  @@index([quantity])
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  tenantId      String
+  branchId      String
+  inventoryId   String
+  type          InventoryMovementType
+  quantity      Decimal               @db.Decimal(15, 3)
+  previousQty   Decimal               @db.Decimal(15, 3)
+  newQty        Decimal               @db.Decimal(15, 3)
+  unitCost      Decimal?              @db.Decimal(15, 2)
+  referenceType String?
+  referenceId   String?
+  reason        String?
+  notes         String?
+  performedById String
+  performedAt   DateTime              @default(now())
+  createdAt     DateTime              @default(now())
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  performedBy Employee  @relation("InventoryMovementPerformedBy", fields: [performedById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, branchId, performedAt])
+  @@index([inventoryId, performedAt])
+  @@index([referenceType, referenceId])
+}
+
+model StockTransfer {
+  id                  String              @id @default(cuid())
+  tenantId            String
+  sourceBranchId      String
+  destinationBranchId String
+  status              StockTransferStatus @default(REQUESTED)
+  requestedById       String
+  dispatchedById      String?
+  receivedById        String?
+  requestedAt         DateTime            @default(now())
+  dispatchedAt        DateTime?
+  receivedAt          DateTime?
+  notes               String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sourceBranch      Branch              @relation("SourceBranch", fields: [sourceBranchId], references: [id], onDelete: Restrict)
+  destinationBranch Branch              @relation("DestinationBranch", fields: [destinationBranchId], references: [id], onDelete: Restrict)
+  requestedBy       Employee            @relation("StockTransferRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  dispatchedBy      Employee?           @relation("StockTransferDispatchedBy", fields: [dispatchedById], references: [id], onDelete: Restrict)
+  receivedBy        Employee?           @relation("StockTransferReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  items             StockTransferItem[]
+
+  @@index([tenantId, status])
+  @@index([sourceBranchId, status])
+  @@index([destinationBranchId, status])
+}
+
+model StockTransferItem {
+  id            String   @id @default(cuid())
+  transferId    String
+  productId     String
+  variantId     String?
+  requestedQty  Decimal  @db.Decimal(15, 3)
+  dispatchedQty Decimal  @default(0) @db.Decimal(15, 3)
+  receivedQty   Decimal  @default(0) @db.Decimal(15, 3)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  transfer StockTransfer   @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant  ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([transferId, productId, variantId])
+}
+
+model Supplier {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  contactPerson String?
+  email         String?
+  phone         String?
+  address       String?
+  taxId         String?
+  paymentTerms  Int?
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+
+  @@index([tenantId, isActive])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  tenantId     String
+  branchId     String
+  supplierId   String
+  poNumber     String
+  status       PurchaseOrderStatus @default(DRAFT)
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  receivedDate DateTime?
+  subtotal     Decimal             @default(0) @db.Decimal(15, 2)
+  taxAmount    Decimal             @default(0) @db.Decimal(15, 2)
+  shippingCost Decimal             @default(0) @db.Decimal(15, 2)
+  totalAmount  Decimal             @default(0) @db.Decimal(15, 2)
+  notes        String?
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  supplier   Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy  Employee            @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy Employee?           @relation("PurchaseOrderApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  items      PurchaseOrderItem[]
+
+  @@unique([tenantId, poNumber])
+  @@index([tenantId, branchId, status])
+  @@index([supplierId, status])
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(cuid())
+  purchaseOrderId String
+  productId       String
+  variantId       String?
+  quantity        Decimal  @db.Decimal(15, 3)
+  receivedQty     Decimal  @default(0) @db.Decimal(15, 3)
+  unitCost        Decimal  @db.Decimal(15, 2)
+  taxRate         Decimal  @default(0) @db.Decimal(5, 2)
+  discount        Decimal  @default(0) @db.Decimal(15, 2)
+  totalCost       Decimal  @db.Decimal(15, 2)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder   @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant       ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([purchaseOrderId, productId, variantId])
+}
+
+// ============================================
+// CUSTOMER & LOYALTY
+// ============================================
+
+model Customer {
+  id                String                  @id @default(cuid())
+  tenantId          String
+  customerCode      String
+  firstName         String
+  lastName          String?
+  email             String?
+  phone             String?
+  address           String?
+  dateOfBirth       DateTime?
+  gender            String?
+  membershipLevel   CustomerMembershipLevel @default(BRONZE)
+  loyaltyPoints     Int                     @default(0)
+  totalSpent        Decimal                 @default(0) @db.Decimal(15, 2)
+  totalTransactions Int                     @default(0)
+  lastPurchaseAt    DateTime?
+  notes             String?
+  isActive          Boolean                 @default(true)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  deletedAt         DateTime?
+
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  loyaltyHistory LoyaltyPointHistory[]
+
+  @@unique([tenantId, customerCode])
+  @@unique([tenantId, email])
+  @@unique([tenantId, phone])
+  @@index([tenantId, membershipLevel, isActive])
+  @@index([tenantId, lastPurchaseAt])
+}
+
+model LoyaltyPointHistory {
+  id            String   @id @default(cuid())
+  tenantId      String
+  customerId    String
+  transactionId String?
+  type          String
+  points        Int
+  balance       Int
+  description   String?
+  performedById String?
+  createdAt     DateTime @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  performedBy Employee?    @relation("LoyaltyPointHistoryPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, customerId, createdAt])
+  @@index([transactionId])
+}
+
+// ============================================
+// TRANSACTIONS & PAYMENTS
+// ============================================
+
+model Transaction {
+  id                    String            @id @default(cuid())
+  tenantId              String
+  branchId              String
+  transactionNumber     String            @unique
+  status                TransactionStatus @default(PENDING)
+  customerId            String?
+  employeeId            String
+  shiftId               String?
+  subtotal              Decimal           @default(0) @db.Decimal(15, 2)
+  discountAmount        Decimal           @default(0) @db.Decimal(15, 2)
+  taxAmount             Decimal           @default(0) @db.Decimal(15, 2)
+  serviceCharge         Decimal           @default(0) @db.Decimal(15, 2)
+  totalAmount           Decimal           @default(0) @db.Decimal(15, 2)
+  paidAmount            Decimal           @default(0) @db.Decimal(15, 2)
+  changeAmount          Decimal           @default(0) @db.Decimal(15, 2)
+  loyaltyPointsEarned   Int               @default(0)
+  loyaltyPointsRedeemed Int               @default(0)
+  notes                 String?
+  heldAt                DateTime?
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+  cancelledById         String?
+  cancelReason          String?
+  refundedAt            DateTime?
+  refundedAmount        Decimal           @default(0) @db.Decimal(15, 2)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch              Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer            Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  employee            Employee              @relation("EmployeeTransactions", fields: [employeeId], references: [id], onDelete: Restrict)
+  shift               CashierShift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  cancelledBy         Employee?             @relation("CancelledTransactions", fields: [cancelledById], references: [id], onDelete: SetNull)
+  items               TransactionItem[]
+  payments            Payment[]
+  refunds             Refund[]
+  discounts           TransactionDiscount[]
+  LoyaltyPointHistory LoyaltyPointHistory[]
+
+  @@index([tenantId, branchId, status, createdAt])
+  @@index([tenantId, transactionNumber])
+  @@index([tenantId, customerId, createdAt])
+  @@index([tenantId, employeeId, createdAt])
+  @@index([shiftId])
+}
+
+model TransactionItem {
+  id             String        @id @default(cuid())
+  transactionId  String
+  productId      String
+  variantId      String?
+  quantity       Decimal       @db.Decimal(15, 3)
+  unitPrice      Decimal       @db.Decimal(15, 2)
+  costPrice      Decimal       @db.Decimal(15, 2)
+  discountType   DiscountType?
+  discountValue  Decimal       @default(0) @db.Decimal(15, 2)
+  discountAmount Decimal       @default(0) @db.Decimal(15, 2)
+  taxRate        Decimal       @default(0) @db.Decimal(5, 2)
+  taxAmount      Decimal       @default(0) @db.Decimal(15, 2)
+  totalAmount    Decimal       @db.Decimal(15, 2)
+  notes          String?
+  sortOrder      Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  transaction Transaction     @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  RefundItem  RefundItem[]
+
+  @@index([transactionId, sortOrder])
+  @@index([productId, variantId])
+}
+
+model Payment {
+  id             String            @id @default(cuid())
+  tenantId       String
+  transactionId  String
+  paymentNumber  String            @unique
+  method         PaymentMethodType
+  provider       String?
+  providerRef    String?
+  amount         Decimal           @db.Decimal(15, 2)
+  status         PaymentStatus     @default(PENDING)
+  metadata       Json?
+  processedAt    DateTime?
+  failedAt       DateTime?
+  failureReason  String?
+  refundedAmount Decimal           @default(0) @db.Decimal(15, 2)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  refunds     Refund[]
+
+  @@index([tenantId, transactionId])
+  @@index([tenantId, paymentNumber])
+  @@index([tenantId, providerRef])
+  @@index([status, createdAt])
+}
+
+model Refund {
+  id            String        @id @default(cuid())
+  tenantId      String
+  transactionId String
+  paymentId     String?
+  refundNumber  String        @unique
+  amount        Decimal       @db.Decimal(15, 2)
+  reason        String
+  type          String
+  status        PaymentStatus @default(PENDING)
+  processedById String
+  processedAt   DateTime?
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transaction Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  payment     Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  processedBy Employee     @relation("RefundProcessedBy", fields: [processedById], references: [id], onDelete: Restrict)
+  items       RefundItem[]
+
+  @@index([tenantId, transactionId])
+  @@index([tenantId, refundNumber])
+  @@index([status, createdAt])
+}
+
+model RefundItem {
+  id                String   @id @default(cuid())
+  refundId          String
+  transactionItemId String
+  quantity          Decimal  @db.Decimal(15, 3)
+  amount            Decimal  @db.Decimal(15, 2)
+  reason            String?
+  createdAt         DateTime @default(now())
+
+  refund          Refund          @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  transactionItem TransactionItem @relation(fields: [transactionItemId], references: [id], onDelete: Restrict)
+
+  @@unique([refundId, transactionItemId])
+}
+
+// ============================================
+// CASHIER SHIFTS
+// ============================================
+
+model CashierShift {
+  id                String      @id @default(cuid())
+  tenantId          String
+  branchId          String
+  employeeId        String
+  shiftNumber       String
+  status            ShiftStatus @default(OPEN)
+  openedAt          DateTime    @default(now())
+  closedAt          DateTime?
+  reconciledAt      DateTime?
+  openingFloat      Decimal     @default(0) @db.Decimal(15, 2)
+  expectedCash      Decimal     @default(0) @db.Decimal(15, 2)
+  actualCash        Decimal     @default(0) @db.Decimal(15, 2)
+  cashDifference    Decimal     @default(0) @db.Decimal(15, 2)
+  totalSales        Decimal     @default(0) @db.Decimal(15, 2)
+  totalTransactions Int         @default(0)
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employee     Employee             @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+  actions      CashierShiftAction[]
+
+  @@unique([tenantId, shiftNumber])
+  @@index([tenantId, branchId, status, openedAt])
+  @@index([employeeId, status])
+}
+
+model CashierShiftAction {
+  id         String   @id @default(cuid())
+  shiftId    String
+  employeeId String
+  userId     String?
+  type       String
+  amount     Decimal? @db.Decimal(15, 2)
+  reason     String?
+  reference  String?
+  createdAt  DateTime @default(now())
+
+  shift    CashierShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  employee Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  user     User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([shiftId, createdAt])
+  @@index([employeeId, createdAt])
+}
+
+// ============================================
+// DISCOUNTS & PROMOTIONS
+// ============================================
+
+model Discount {
+  id                 String       @id @default(cuid())
+  tenantId           String
+  name               String
+  description        String?
+  type               DiscountType
+  value              Decimal      @db.Decimal(15, 2)
+  minPurchaseAmount  Decimal?     @db.Decimal(15, 2)
+  maxDiscountAmount  Decimal?     @db.Decimal(15, 2)
+  buyQuantity        Int?
+  getQuantity        Int?
+  getDiscountPercent Decimal?     @db.Decimal(5, 2)
+  tierRules          Json?
+  applicableTo       String       @default("ALL")
+  targetIds          String[]
+  startDate          DateTime?
+  endDate            DateTime?
+  usageLimit         Int?
+  usageCount         Int          @default(0)
+  isActive           Boolean      @default(true)
+  requiresCode       Boolean      @default(false)
+  code               String?
+  stackable          Boolean      @default(false)
+  priority           Int          @default(0)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  TransactionDiscount TransactionDiscount[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive, startDate, endDate])
+  @@index([tenantId, applicableTo])
+}
+
+model TransactionDiscount {
+  id            String       @id @default(cuid())
+  transactionId String
+  discountId    String
+  discountName  String
+  discountType  DiscountType
+  discountValue Decimal      @db.Decimal(15, 2)
+  amount        Decimal      @db.Decimal(15, 2)
+  appliedAt     DateTime     @default(now())
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  discount    Discount    @relation(fields: [discountId], references: [id], onDelete: Restrict)
+  Tenant      Tenant?     @relation(fields: [tenantId], references: [id])
+  tenantId    String?
+
+  @@index([transactionId])
+  @@index([discountId])
+}
+
+// ============================================
+// AUDIT & COMPLIANCE
+// ============================================
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  tenantId   String
+  userId     String?
+  employeeId String?
+  action     AuditAction
+  entityType String
+  entityId   String?
+  oldValues  Json?
+  newValues  Json?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, userId, createdAt])
+  @@index([action, createdAt])
+}
+
+// ============================================
+// SETTINGS & CONFIGURATION
+// ============================================
+
+model Setting {
+  id          String   @id @default(cuid())
+  tenantId    String
+  key         String
+  value       Json
+  category    String
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@index([tenantId, category])
+}
+
+// ============================================
+// NOTIFICATIONS
+// ============================================
+
+model Notification {
+  id         String    @id @default(cuid())
+  tenantId   String
+  userId     String?
+  employeeId String?
+  type       String
+  title      String
+  message    String
+  data       Json?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employee Employee? @relation("NotificationEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, isRead])
+  @@index([tenantId, employeeId, isRead])
+  @@index([type, createdAt])
+}
