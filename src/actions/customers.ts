@@ -57,7 +57,7 @@ export async function getCustomers(params: {
   ]);
 
   return {
-    customers,
+    customers: toPlain(customers),
     total,
     page,
     limit,
@@ -74,7 +74,7 @@ export async function getCustomer(id: string) {
 
   const tenantId = session!.user.tenantId;
 
-  return prisma.customer.findFirst({
+  const customer = await prisma.customer.findFirst({
     where: { id, tenantId },
     include: {
       transactions: {
@@ -96,6 +96,8 @@ export async function getCustomer(id: string) {
       },
     },
   });
+
+  return toPlain(customer);
 }
 
 /**
