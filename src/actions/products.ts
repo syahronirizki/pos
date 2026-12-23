@@ -634,7 +634,7 @@ export async function getCategories() {
   const session = await auth();
   assertPermission(session?.user, PERMISSIONS.PRODUCT.READ);
 
-  return prisma.category.findMany({
+  const categories = await prisma.category.findMany({
     where: { tenantId: session!.user.tenantId, isActive: true },
     orderBy: { sortOrder: 'asc' },
     include: {
@@ -644,6 +644,8 @@ export async function getCategories() {
       },
     },
   });
+
+  return toPlain(categories);
 }
 
 /**
@@ -660,12 +662,14 @@ export async function createCategory(input: {
   const session = await auth();
   assertPermission(session?.user, PERMISSIONS.PRODUCT.CREATE);
 
-  return prisma.category.create({
+  const category = await prisma.category.create({
     data: {
       tenantId: session!.user.tenantId,
       ...input,
     },
   });
+
+  return toPlain(category);
 }
 
 /**
@@ -678,8 +682,10 @@ export async function updateCategory(
   const session = await auth();
   assertPermission(session?.user, PERMISSIONS.PRODUCT.UPDATE);
 
-  return prisma.category.update({
+  const category = await prisma.category.update({
     where: { id, tenantId: session!.user.tenantId },
     data: input,
   });
+
+  return toPlain(category);
 }
