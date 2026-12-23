@@ -981,7 +981,7 @@ export async function getTransactions(params: {
   ]);
 
   return {
-    transactions,
+    transactions: toPlain(transactions),
     total,
     page,
     limit,
@@ -998,7 +998,7 @@ export async function getTransaction(id: string) {
 
   const tenantId = session!.user.tenantId;
 
-  return prisma.transaction.findFirst({
+  const transaction = await prisma.transaction.findFirst({
     where: { id, tenantId },
     include: {
       customer: true,
@@ -1020,6 +1020,8 @@ export async function getTransaction(id: string) {
       discounts: { include: { discount: true } },
     },
   });
+
+  return toPlain(transaction);
 }
 
 /**
