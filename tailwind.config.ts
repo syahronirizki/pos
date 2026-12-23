@@ -185,6 +185,7 @@ const config: Config = {
       },
       transitionTimingFunction: {
         'ease-out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'ease-out-custom': 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
       boxShadow: {
         'pos-card': '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',

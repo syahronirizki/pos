@@ -36,7 +36,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {/* Main content shifts in sync with the sidebar width */}
       <div
         className={cn(
-          'flex min-h-screen flex-col transition-[margin] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          'flex min-h-screen flex-col transition-[margin] duration-350 ease-out-custom motion-reduce:transition-none',
           mounted && (collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-64')
         )}
       >

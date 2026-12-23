@@ -185,7 +185,7 @@ function KpiCard({ kpi, index, resetKey }: { kpi: KpiItem; index: number; resetK
       onClick={handleClick}
       onMouseMove={handleMouseMove}
       aria-label={`${kpi.title}: ${kpi.prefix}${kpi.numericValue.toLocaleString('en-US')}, ${kpi.change} versus last period. Activate to replay animation.`}
-      className="group relative block w-full overflow-hidden rounded-2xl border border-border bg-card text-left text-card-foreground shadow-pos-card transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in slide-in-from-bottom-2 [animation-fill-mode:both] hover:-translate-y-1.5 hover:border-primary/40 hover:shadow-pos-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="group relative block w-full overflow-hidden rounded-2xl border border-border bg-card text-left text-card-foreground shadow-pos-card transition-[transform,box-shadow,border-color] duration-300 ease-out-custom animate-in fade-in slide-in-from-bottom-2 [animation-fill-mode:both] hover:-translate-y-1.5 hover:border-primary/40 hover:shadow-pos-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       style={{ animationDelay: `${index * 90}ms` }}
     >
       {/* Cursor spotlight + branded top accent */}
@@ -243,7 +243,7 @@ function KpiCard({ kpi, index, resetKey }: { kpi: KpiItem; index: number; resetK
         <span className="mt-5 block h-1.5 overflow-hidden rounded-full bg-muted">
           <span
             className={cn(
-              'block h-full origin-left rounded-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:brightness-150 motion-reduce:transition-none',
+              'block h-full origin-left rounded-full transition-transform duration-1000 ease-out-custom group-hover:brightness-150 motion-reduce:transition-none',
               kpi.bar,
               entered ? 'scale-x-100' : 'scale-x-0'
             )}

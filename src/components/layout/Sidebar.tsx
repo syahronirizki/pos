@@ -99,7 +99,7 @@ export function Sidebar({
   const renderLabel = (text: string, className?: string) => (
     <span
       className={cn(
-        'grid min-w-0 transition-[grid-template-columns,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+        'grid min-w-0 transition-[grid-template-columns,opacity,transform] duration-300 ease-out-custom motion-reduce:transition-none',
         collapsed
           ? 'w-0 flex-none grid-cols-[0fr] -translate-x-1 opacity-0'
           : 'flex-1 grid-cols-[1fr] translate-x-0 opacity-100',
@@ -152,7 +152,7 @@ export function Sidebar({
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-card transition-[width,transform] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          'fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-card transition-[width,transform] duration-350 ease-out-custom motion-reduce:transition-none',
           collapsed ? 'w-[4.5rem]' : 'w-64',
           mobileOpen ? 'translate-x-0 shadow-pos-modal' : '-translate-x-full lg:translate-x-0'
         )}
@@ -162,7 +162,7 @@ export function Sidebar({
           href="/dashboard"
           onClick={onCloseMobile}
           className={cn(
-            'group flex h-16 shrink-0 items-center border-b border-border px-3 transition-[gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            'group flex h-16 shrink-0 items-center border-b border-border px-3 transition-[gap] duration-300 ease-out-custom motion-reduce:transition-none',
             collapsed ? 'justify-center gap-0' : 'gap-3'
           )}
         >
@@ -171,7 +171,7 @@ export function Sidebar({
           </span>
           <span
             className={cn(
-              'grid transition-[grid-template-columns,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+              'grid transition-[grid-template-columns,opacity,transform] duration-300 ease-out-custom motion-reduce:transition-none',
               collapsed
                 ? 'w-0 grid-cols-[0fr] -translate-x-2 opacity-0'
                 : 'grid-cols-[1fr] translate-x-0 opacity-100 delay-75'
@@ -200,7 +200,7 @@ export function Sidebar({
         >
           <ChevronsLeft
             className={cn(
-              'h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100',
+              'h-4 w-4 transition-transform duration-500 ease-out-custom group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100',
               collapsed && 'rotate-180'
             )}
             aria-hidden="true"
@@ -224,7 +224,7 @@ export function Sidebar({
                     onClick={() => toggleGroup(groupKey)}
                     aria-expanded={expanded}
                     className={cn(
-                      'group flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-[gap,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                      'group flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-[gap,background-color,color] duration-300 ease-out-custom motion-reduce:transition-none',
                       'text-foreground hover:bg-accent hover:text-accent-foreground'
                     )}
                   >
@@ -238,7 +238,7 @@ export function Sidebar({
                     {renderLabel(item.name, 'text-left')}
                     <ChevronDown
                       className={cn(
-                        'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-out-custom',
                         expanded && 'rotate-180'
                       )}
                       aria-hidden="true"
@@ -261,7 +261,7 @@ export function Sidebar({
                     aria-current={active ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? expanded : undefined}
                     className={cn(
-                      'group relative flex h-10 items-center rounded-md text-sm font-medium transition-[gap,padding,background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                      'group relative flex h-10 items-center rounded-md text-sm font-medium transition-[gap,padding,background-color,color,box-shadow] duration-300 ease-out-custom motion-reduce:transition-none',
                       collapsed ? 'justify-center gap-0 px-0' : 'gap-3 px-3',
                       active
                         ? 'bg-primary text-primary-foreground shadow-pos-card'
@@ -277,14 +277,14 @@ export function Sidebar({
                 {hasSubmenu && (
                   <div
                     className={cn(
-                      'grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                      'grid transition-[grid-template-rows] duration-300 ease-out-custom motion-reduce:transition-none',
                       expanded && !collapsed ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                     )}
                   >
                     <div className="min-h-0 overflow-hidden">
                       <div
                         className={cn(
-                          'space-y-0.5 py-0.5 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                          'space-y-0.5 py-0.5 transition-[opacity,transform] duration-300 ease-out-custom motion-reduce:transition-none',
                           expanded && !collapsed ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'
                         )}
                       >
