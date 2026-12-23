@@ -149,9 +149,6 @@ function LoginForm() {
         </CardContent>
 
         <CardFooter className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground text-center">
-            Demo credentials: admin@pospro.com / password123
-          </p>
           <div className="text-xs text-muted-foreground text-center">
             POS Pro v1.0.0 - Modern Point of Sale
           </div>

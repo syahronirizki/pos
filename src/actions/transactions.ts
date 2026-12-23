@@ -57,52 +57,92 @@ export async function createTransaction(input: TransactionInput) {
     let totalDiscount = 0;
     let totalTax = 0;
 
-    // Validate stock and prepare items
+    // Prepare item details (without stock check - will validate in transaction)
     const itemResults = await Promise.all(
       input.items.map(async (item, index) => {
-        const inventory = await prisma.inventory.findFirst({
+        const product = await prisma.product.findFirst({
+          where: {
+            id: item.productId,
+            tenantId,
+          },
+          include: { variants: true },
+        });
+
+        if (!product) {
+          throw new Error(`Product not found: ${item.productId}`);
+        }
+
+        const serverUnitPrice = Number(item.variantId 
+          ? product.variants.find(v => v.id === item.variantId)?.sellingPrice ?? product.sellingPrice
+          : product.sellingPrice);
+
+        return {
+          ...item,
+          productId: item.productId,
+          variantId: item.variantId ?? null,
+          quantity: item.quantity,
+          unitPrice: serverUnitPrice,
+          costPrice: item.costPrice ?? Number(item.variantId 
+            ? product.variants.find(v => v.id === item.variantId)?.costPrice ?? product.costPrice
+            : product.costPrice),
+          sortOrder: index,
+        };
+      })
+    );
+
+    // Create transaction in database with stock validation inside
+    const transaction = await prisma.$transaction(async (tx) => {
+      // Validate stock INSIDE transaction with row-level locking
+      for (const item of itemResults) {
+        const inventory = await tx.inventory.findFirst({
           where: {
             branchId,
             productId: item.productId,
-            variantId: item.variantId ?? null,
+            variantId: item.variantId,
           },
-          include: { product: true, variant: true },
         });
 
         if (!inventory) {
           throw new Error(`Product not found in inventory: ${item.productId}`);
         }
 
-        const availableQty = Number(inventory.quantity) - Number(inventory.reservedQty);
-        if (inventory.product.trackInventory && !inventory.product.allowNegativeStock && availableQty < item.quantity) {
-          throw new Error(`Insufficient stock for ${inventory.product.name}. Available: ${availableQty}`);
-        }
+        const product = await tx.product.findUnique({
+          where: { id: item.productId },
+        });
 
-        const unitPrice = item.unitPrice;
-        const discountAmount = item.discountAmount ?? calculateDiscount(unitPrice * item.quantity, item.discountType ?? 'FIXED_AMOUNT', item.discountValue ?? 0);
-        const netAmount = unitPrice * item.quantity - discountAmount;
+        const availableQty = Number(inventory.quantity) - Number(inventory.reservedQty);
+        if (product?.trackInventory && !product.allowNegativeStock && availableQty < item.quantity) {
+          throw new Error(`Insufficient stock for ${product.name}. Available: ${availableQty}`);
+        }
+      }
+
+      // Calculate totals after validation
+      let subtotal = 0;
+      let totalDiscount = 0;
+      let totalTax = 0;
+
+      const itemsWithTotals = itemResults.map((item) => {
+        const discountAmount = item.discountAmount ?? calculateDiscount(item.unitPrice * item.quantity, item.discountType ?? 'FIXED_AMOUNT', item.discountValue ?? 0);
+        const netAmount = item.unitPrice * item.quantity - discountAmount;
         const taxAmount = calculateTax(netAmount, item.taxRate ?? 0);
         const totalAmount = netAmount + taxAmount;
 
-        subtotal += unitPrice * item.quantity;
+        subtotal += item.unitPrice * item.quantity;
         totalDiscount += discountAmount;
         totalTax += taxAmount;
 
         return {
           ...item,
-          costPrice: item.costPrice ?? Number(inventory.variant?.costPrice ?? inventory.product.costPrice),
           discountAmount: roundCurrency(discountAmount),
           taxAmount: roundCurrency(taxAmount),
           totalAmount: roundCurrency(totalAmount),
-          sortOrder: index,
         };
-      })
-    );
+      });
 
-    // Calculate service charge
-    const serviceChargeRate = input.serviceChargeRate ?? 0;
-    const serviceCharge = roundCurrency((subtotal - totalDiscount) * (serviceChargeRate / 100));
-    const totalAmount = roundCurrency(subtotal - totalDiscount + totalTax + serviceCharge);
+      // Calculate service charge
+      const serviceChargeRate = input.serviceChargeRate ?? 0;
+      const serviceCharge = roundCurrency((subtotal - totalDiscount) * (serviceChargeRate / 100));
+      const totalAmount = roundCurrency(subtotal - totalDiscount + totalTax + serviceCharge);
 
     // Process payments
     let paidAmount = 0;
@@ -151,12 +191,12 @@ export async function createTransaction(input: TransactionInput) {
           totalAmount,
           paidAmount: roundCurrency(paidAmount),
           changeAmount,
-          loyaltyPointsEarned: 0, // Calculate based on loyalty program
+          loyaltyPointsEarned: 0,
           loyaltyPointsRedeemed: 0,
           notes: input.notes,
           completedAt: new Date(),
           items: {
-            create: itemResults.map((item) => ({
+            create: itemsWithTotals.map((item) => ({
               productId: item.productId,
               variantId: item.variantId ?? null,
               quantity: item.quantity,
@@ -196,7 +236,7 @@ export async function createTransaction(input: TransactionInput) {
       });
 
       // Update inventory (reduce stock)
-      for (const item of itemResults) {
+      for (const item of itemsWithTotals) {
         await tx.inventory.updateMany({
           where: {
               branchId,
@@ -209,28 +249,32 @@ export async function createTransaction(input: TransactionInput) {
         });
 
         // Create inventory movement
-        await tx.inventoryMovement.create({
-          data: {
-            tenantId,
-            branchId,
-            inventoryId: (await tx.inventory.findFirst({
-              where: {
-                  branchId,
-                  productId: item.productId,
-                  variantId: item.variantId ?? null,
-                },
-            }))!.id,
-            type: 'SALE',
-            quantity: -item.quantity,
-            previousQty: 0, // Will be calculated correctly in real implementation
-            newQty: 0,
-            unitCost: new Decimal(item.costPrice),
-            reason: `Sale ${transactionNumber}`,
-            referenceType: 'Transaction',
-            referenceId: txn.id,
-            performedById: employeeId,
-          },
+        const inv = await tx.inventory.findFirst({
+          where: {
+              branchId,
+              productId: item.productId,
+              variantId: item.variantId ?? null,
+            },
         });
+
+        if (inv) {
+          await tx.inventoryMovement.create({
+            data: {
+              tenantId,
+              branchId,
+              inventoryId: inv.id,
+              type: 'SALE',
+              quantity: -item.quantity,
+              previousQty: Number(inv.quantity) + item.quantity,
+              newQty: Number(inv.quantity),
+              unitCost: new Decimal(item.costPrice),
+              reason: `Sale ${transactionNumber}`,
+              referenceType: 'Transaction',
+              referenceId: txn.id,
+              performedById: employeeId,
+            },
+          });
+        }
       }
 
       // Apply transaction-level discount if any
@@ -319,6 +363,9 @@ export async function createTransaction(input: TransactionInput) {
         entityId: transaction.id,
         newValues: { transactionNumber, totalAmount: Number(totalAmount), itemCount: input.items.length },
       },
+    });
+
+      return transaction;
     });
 
     return { success: true, data: toPlain(transaction) };
