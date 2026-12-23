@@ -49,9 +49,10 @@ export function Header({ onOpenMobileSidebar }: { onOpenMobileSidebar?: () => vo
           variant="ghost"
           size="icon"
           onClick={() => setTheme(isDark ? 'light' : 'dark')}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-pressed={isDark}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={mounted ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : 'Toggle theme'}
+          aria-pressed={mounted ? isDark : undefined}
+          title={mounted ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : 'Toggle theme'}
+          suppressHydrationWarning
         >
           {!mounted ? (
             <span className="h-5 w-5" aria-hidden="true" />
