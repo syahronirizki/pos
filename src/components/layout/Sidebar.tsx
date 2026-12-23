@@ -57,12 +57,20 @@ const submenus: Record<string, NavItem[]> = {
 };
 
 function isActive(pathname: string, href: string) {
+  // Exact match takes precedence
   if (pathname === href) return true;
   // /dashboard is the parent of every dashboard route, so only match it exactly.
   if (href === '/dashboard') return false;
   // Group roots should not mark themselves active for every child page.
   const isGroup = href in submenus;
-  if (!isGroup) return pathname.startsWith(href + '/');
+  if (isGroup) return false;
+  // Child routes: check only if there's no exact match elsewhere
+  // This prevents /dashboard/inventory from matching /dashboard/inventory/adjustments
+  if (pathname.startsWith(href + '/')) {
+    // Only mark active if no other submenu item matches exactly
+    const allItems = Object.values(submenus).flat();
+    return !allItems.some((item) => item.href === pathname);
+  }
   return false;
 }
 
