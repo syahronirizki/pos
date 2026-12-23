@@ -6,6 +6,7 @@ import { hasPermission, assertPermission } from '@/lib/permissions';
 import { PERMISSIONS } from '@/lib/permissions';
 import { StockAdjustmentInput, StockTransferInput, PurchaseOrderInput } from '@/types';
 import { generatePONumber } from '@/lib/utils';
+import { toPlain } from '@/lib/serialize';
 import { revalidatePath } from 'next/cache';
 import { Decimal } from '@prisma/client/runtime/library';
 
@@ -341,7 +342,7 @@ export async function adjustStock(input: StockAdjustmentInput) {
       },
     });
 
-    return { success: true, data: result };
+    return { success: true, data: toPlain(result) };
   } catch (error) {
     console.error('Adjust stock error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to adjust stock' };
@@ -460,7 +461,7 @@ export async function createStockTransfer(input: StockTransferInput) {
       },
     });
 
-    return { success: true, data: transfer };
+    return { success: true, data: toPlain(transfer) };
   } catch (error) {
     console.error('Create stock transfer error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to create stock transfer' };
@@ -526,7 +527,7 @@ export async function dispatchStockTransfer(transferId: string) {
       },
     });
 
-    return { success: true, data: transfer };
+    return { success: true, data: toPlain(transfer) };
   } catch (error) {
     console.error('Dispatch stock transfer error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to dispatch transfer' };
@@ -654,7 +655,7 @@ export async function receiveStockTransfer(transferId: string, receivedItems: { 
       },
     });
 
-    return { success: true, data: transfer };
+    return { success: true, data: toPlain(transfer) };
   } catch (error) {
     console.error('Receive stock transfer error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to receive transfer' };
@@ -803,7 +804,7 @@ export async function createPurchaseOrder(input: PurchaseOrderInput) {
       },
     });
 
-    return { success: true, data: po };
+    return { success: true, data: toPlain(po) };
   } catch (error) {
     console.error('Create purchase order error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to create purchase order' };
@@ -927,7 +928,7 @@ export async function receivePurchaseOrder(poId: string, receivedItems: { itemId
       },
     });
 
-    return { success: true, data: po };
+    return { success: true, data: toPlain(po) };
   } catch (error) {
     console.error('Receive purchase order error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to receive purchase order' };
@@ -1075,7 +1076,7 @@ export async function performStockOpname(input: {
       },
     });
 
-    return { success: true, data: results };
+    return { success: true, data: toPlain(results) };
   } catch (error) {
     console.error('Stock opname error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to perform stock opname' };

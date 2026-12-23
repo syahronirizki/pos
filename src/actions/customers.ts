@@ -6,6 +6,7 @@ import { hasPermission, assertPermission } from '@/lib/permissions';
 import { PERMISSIONS } from '@/lib/permissions';
 import { CustomerInput } from '@/types';
 import { generateCustomerCode } from '@/lib/utils';
+import { toPlain } from '@/lib/serialize';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -162,7 +163,7 @@ export async function createCustomer(input: CustomerInput) {
     revalidatePath('/customers');
     revalidatePath('/pos');
 
-    return { success: true, data: customer };
+    return { success: true, data: toPlain(customer) };
   } catch (error) {
     console.error('Create customer error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to create customer' };
@@ -227,7 +228,7 @@ export async function updateCustomer(id: string, input: Partial<CustomerInput>) 
     revalidatePath(`/customers/${id}`);
     revalidatePath('/pos');
 
-    return { success: true, data: customer };
+    return { success: true, data: toPlain(customer) };
   } catch (error) {
     console.error('Update customer error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to update customer' };

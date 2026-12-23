@@ -898,7 +898,7 @@ export async function processRefund(input: RefundInput) {
       },
     });
 
-    return { success: true, data: refund };
+    return { success: true, data: toPlain(refund) };
   } catch (error) {
     console.error('Process refund error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to process refund' };
@@ -1064,7 +1064,7 @@ export async function reprintReceipt(transactionId: string) {
     },
   });
 
-  return { success: true, data: transaction };
+  return { success: true, data: toPlain(transaction) };
 }
 
 /**

@@ -169,7 +169,7 @@ export async function createEmployee(input: EmployeeInput) {
 
     revalidatePath('/employees');
 
-    return { success: true, data: employee };
+    return { success: true, data: toPlain(employee) };
   } catch (error) {
     console.error('Create employee error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to create employee' };
@@ -246,7 +246,7 @@ export async function updateEmployee(id: string, input: Partial<EmployeeInput>) 
     revalidatePath('/employees');
     revalidatePath(`/employees/${id}`);
 
-    return { success: true, data: employee };
+    return { success: true, data: toPlain(employee) };
   } catch (error) {
     console.error('Update employee error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to update employee' };
@@ -360,7 +360,7 @@ export async function createRole(input: { name: string; description?: string; pe
 
     revalidatePath('/employees/roles');
 
-    return { success: true, data: role };
+    return { success: true, data: toPlain(role) };
   } catch (error) {
     console.error('Create role error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to create role' };
@@ -635,7 +635,7 @@ export async function closeShift(shiftId: string, actualCash: number, notes?: st
       },
     });
 
-    return { success: true, data: shift };
+    return { success: true, data: toPlain(shift) };
   } catch (error) {
     console.error('Close shift error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Failed to close shift' };

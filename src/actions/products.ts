@@ -6,6 +6,7 @@ import { hasPermission, assertPermission } from '@/lib/permissions';
 import { PERMISSIONS } from '@/lib/permissions';
 import { ProductInput, ProductSearchParams, ProductWithRelations } from '@/types';
 import { generateSKU, slugify } from '@/lib/utils';
+import { toPlain } from '@/lib/serialize';
 import { revalidatePath } from 'next/cache';
 import { Prisma } from '@prisma/client';
 
@@ -94,7 +95,7 @@ export async function getProducts(params: ProductSearchParams = {}): Promise<{
   ]);
 
   return {
-    products: products as ProductWithRelations[],
+    products: toPlain(products) as ProductWithRelations[],
     total,
     page,
     limit,
@@ -171,7 +172,7 @@ export async function getProduct(id: string): Promise<ProductWithRelations | nul
     },
   });
 
-  return product as ProductWithRelations | null;
+  return toPlain(product) as ProductWithRelations | null;
 }
 
 /**
@@ -378,7 +379,7 @@ export async function createProduct(input: ProductInput): Promise<{ success: boo
     revalidatePath('/products');
     revalidatePath('/pos');
 
-    return { success: true, data: product as ProductWithRelations };
+    return { success: true, data: toPlain(product) as ProductWithRelations };
   } catch (error) {
     console.error('Create product error:', error);
     return { success: false, error: 'Failed to create product' };
@@ -483,7 +484,7 @@ export async function updateProduct(
     revalidatePath(`/products/${id}`);
     revalidatePath('/pos');
 
-    return { success: true, data: product as ProductWithRelations };
+    return { success: true, data: toPlain(product) as ProductWithRelations };
   } catch (error) {
     console.error('Update product error:', error);
     return { success: false, error: 'Failed to update product' };
