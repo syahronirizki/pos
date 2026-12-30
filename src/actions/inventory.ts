@@ -107,6 +107,7 @@ export async function getInventory(params: {
 
     return {
       id: inv.id,
+      branchId: inv.branchId,
       productId: product.id,
       variantId: variant?.id ?? null,
       sku: variant?.sku ?? product.sku,
@@ -990,95 +991,106 @@ export async function getPurchaseOrders(params: {
   };
 }
 
-/**
- * Perform stock opname (physical count)
- */
-export async function performStockOpname(input: {
-  branchId: string;
-  items: { productId: string; variantId?: string; countedQty: number; notes?: string }[];
-  notes?: string;
-}) {
+type OpnameInput = { productId: string; variantId?: string | null; countedQty: number; notes?: string };
+
+function assertValidCount(quantity: number) {
+  if (!Number.isFinite(quantity) || quantity < 0 || quantity > 999999999999) throw new Error('Invalid stock count');
+}
+
+async function assertOpnameBranch(branchId: string, session: { user: { branchIds: string[]; role: string } }) {
+  if (!session.user.branchIds.includes(branchId) && !['OWNER', 'SUPER_ADMIN'].includes(session.user.role)) {
+    throw new Error('FORBIDDEN: No access to this branch');
+  }
+}
+
+export async function getActiveStockOpname(branchId?: string) {
   const session = await auth();
   assertPermission(session?.user, PERMISSIONS.INVENTORY.OPNAME);
+  const targetBranchId = branchId ?? session!.user.branchIds[0];
+  if (!targetBranchId) return null;
+  await assertOpnameBranch(targetBranchId, session!);
+  const opname = await prisma.stockOpname.findFirst({
+    where: { tenantId: session!.user.tenantId, branchId: targetBranchId, status: { in: ['STARTED', 'IN_PROGRESS'] } },
+    include: { items: { include: { product: { select: { name: true, sku: true } }, variant: { select: { name: true, sku: true } } } } },
+    orderBy: { createdAt: 'desc' },
+  });
+  return opname ? toPlain(opname) : null;
+}
 
+export async function startStockOpname(input: { branchId: string; notes?: string }) {
+  const session = await auth();
+  assertPermission(session?.user, PERMISSIONS.INVENTORY.OPNAME);
+  await assertOpnameBranch(input.branchId, session!);
   const tenantId = session!.user.tenantId;
   const employeeId = session!.user.employeeId!;
+  const existing = await prisma.stockOpname.findFirst({ where: { tenantId, branchId: input.branchId, status: { in: ['STARTED', 'IN_PROGRESS'] } } });
+  if (existing) return toPlain(existing);
+  const inventories = await prisma.inventory.findMany({ where: { tenantId, branchId: input.branchId, product: { status: 'ACTIVE' } } });
+  if (!inventories.length) throw new Error('No inventory records found');
+  const opname = await prisma.stockOpname.create({ data: { tenantId, branchId: input.branchId, opnameNumber: `OP-${Date.now()}`, startedById: employeeId, notes: input.notes, items: { create: inventories.map((inventory) => ({ inventoryId: inventory.id, productId: inventory.productId, variantId: inventory.variantId, expectedQty: inventory.quantity })) } } });
+  return toPlain(opname);
+}
 
-  try {
-    const results = await prisma.$transaction(async (tx) => {
-      const movements = [];
+export async function saveStockOpname(input: { opnameId: string; items: OpnameInput[]; notes?: string }) {
+  const session = await auth();
+  assertPermission(session?.user, PERMISSIONS.INVENTORY.OPNAME);
+  const opname = await prisma.stockOpname.findFirst({ where: { id: input.opnameId, tenantId: session!.user.tenantId } });
+  if (!opname) throw new Error('Opname not found');
+  await assertOpnameBranch(opname.branchId, session!);
+  if (opname.status === 'COMPLETED' || opname.status === 'CANCELLED') throw new Error('Opname is read-only');
+  input.items.forEach((item) => assertValidCount(item.countedQty));
+  await prisma.$transaction(async (tx) => {
+    await tx.stockOpname.update({ where: { id: opname.id }, data: { status: 'IN_PROGRESS', notes: input.notes } });
+    for (const item of input.items) {
+      const opnameItem = await tx.opnameItem.findFirst({ where: { opnameId: opname.id, productId: item.productId, variantId: item.variantId ?? null } });
+      if (!opnameItem) throw new Error('Opname item not found');
+      await tx.opnameItem.update({ where: { id: opnameItem.id }, data: { actualQty: item.countedQty, variance: item.countedQty - Number(opnameItem.expectedQty), notes: item.notes } });
+    }
+  });
+  revalidatePath('/dashboard/inventory/opname');
+  return { success: true };
+}
 
-      for (const item of input.items) {
-        const inventory = await tx.inventory.findFirst({
-          where: {
-              branchId: input.branchId,
-              productId: item.productId,
-              variantId: item.variantId ?? null,
-            },
-        });
+export async function finalizeStockOpname(input: { opnameId: string }) {
+  const session = await auth();
+  assertPermission(session?.user, PERMISSIONS.INVENTORY.OPNAME);
+  const tenantId = session!.user.tenantId;
+  const employeeId = session!.user.employeeId!;
+  const result = await prisma.$transaction(async (tx) => {
+    const opname = await tx.stockOpname.findFirst({ where: { id: input.opnameId, tenantId }, include: { items: true } });
+    if (!opname) throw new Error('Opname not found');
+    await assertOpnameBranch(opname.branchId, session!);
+    if (opname.status === 'COMPLETED' || opname.status === 'CANCELLED') throw new Error('Opname is read-only');
+    if (opname.items.some((item) => item.actualQty === null)) throw new Error('Complete every count before finalizing');
+    for (const item of opname.items) {
+      const previousQty = Number(item.expectedQty);
+      const newQty = Number(item.actualQty);
+      const difference = newQty - previousQty;
+      await tx.inventory.update({ where: { id: item.inventoryId }, data: { quantity: newQty, lastCountedAt: new Date(), lastCountedBy: employeeId } });
+      if (difference !== 0) await tx.inventoryMovement.create({ data: { tenantId, branchId: opname.branchId, inventoryId: item.inventoryId, type: 'OPNAME', quantity: difference, previousQty, newQty, reason: 'Stock opname (physical count)', notes: item.notes, referenceType: 'StockOpname', referenceId: opname.id, performedById: employeeId } });
+    }
+    const completed = await tx.stockOpname.update({ where: { id: opname.id }, data: { status: 'COMPLETED', completedAt: new Date(), completedById: employeeId } });
+    await tx.auditLog.create({ data: { tenantId, userId: session!.user.id, employeeId, action: 'UPDATE', entityType: 'StockOpname', entityId: opname.id, metadata: { branchId: opname.branchId, itemCount: opname.items.length } } });
+    return completed;
+  });
+  revalidatePath('/dashboard/inventory/opname');
+  return { success: true, data: toPlain(result) };
+}
 
-        if (!inventory) continue;
+export async function cancelStockOpname(input: { opnameId: string }) {
+  const session = await auth();
+  assertPermission(session?.user, PERMISSIONS.INVENTORY.OPNAME);
+  const opname = await prisma.stockOpname.findFirst({ where: { id: input.opnameId, tenantId: session!.user.tenantId } });
+  if (!opname) throw new Error('Opname not found');
+  await assertOpnameBranch(opname.branchId, session!);
+  if (opname.status === 'COMPLETED') throw new Error('Completed opname cannot be cancelled');
+  await prisma.stockOpname.update({ where: { id: opname.id }, data: { status: 'CANCELLED' } });
+  return { success: true };
+}
 
-        const previousQty = Number(inventory.quantity);
-        const newQty = item.countedQty;
-        const difference = newQty - previousQty;
-
-        if (difference === 0) continue;
-
-        await tx.inventory.update({
-          where: { id: inventory.id },
-          data: {
-            quantity: newQty,
-            lastCountedAt: new Date(),
-            lastCountedBy: employeeId,
-          },
-        });
-
-        const movement = await tx.inventoryMovement.create({
-          data: {
-            tenantId,
-            branchId: input.branchId,
-            inventoryId: inventory.id,
-            type: 'OPNAME',
-            quantity: difference,
-            previousQty,
-            newQty,
-            reason: 'Stock opname (physical count)',
-            notes: item.notes,
-            referenceType: 'StockOpname',
-            performedById: employeeId,
-          },
-        });
-
-        movements.push({
-          productId: item.productId,
-          variantId: item.variantId,
-          previousQty,
-          newQty,
-          difference,
-        });
-      }
-
-      return movements;
-    });
-
-    revalidatePath('/inventory');
-    revalidatePath('/inventory/opname');
-
-    await prisma.auditLog.create({
-      data: {
-        tenantId,
-        userId: session!.user.id,
-        employeeId,
-        action: 'UPDATE',
-        entityType: 'Inventory',
-        metadata: { operation: 'opname', branchId: input.branchId, itemCount: results.length },
-      },
-    });
-
-    return { success: true, data: toPlain(results) };
-  } catch (error) {
-    console.error('Stock opname error:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Failed to perform stock opname' };
-  }
+/** Compatibility entry point for existing callers. */
+export async function performStockOpname(input: { branchId: string; items: OpnameInput[]; notes?: string }) {
+  const opname = await startStockOpname({ branchId: input.branchId, notes: input.notes });
+  await saveStockOpname({ opnameId: opname.id, items: input.items, notes: input.notes });
+  return finalizeStockOpname({ opnameId: opname.id });
 }
