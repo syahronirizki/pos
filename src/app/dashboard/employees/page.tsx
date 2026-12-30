@@ -72,7 +72,7 @@ export default function EmployeesPage() {
         toast({ title: 'Failed to load roles', variant: 'destructive' });
       }
     })();
-  }, []);
+  }, [toast]);
 
   // Load employees
   React.useEffect(() => {
@@ -92,7 +92,7 @@ export default function EmployeesPage() {
         setLoading(false);
       }
     })();
-  }, [page, debouncedQuery]);
+  }, [page, debouncedQuery, toast]);
 
   const totalPages = Math.ceil(total / PAGE_LIMIT);
 
@@ -160,7 +160,7 @@ export default function EmployeesPage() {
         <Card className="max-w-md text-center">
           <CardHeader>
             <CardTitle>Access Denied</CardTitle>
-            <CardDescription>You don't have permission to manage employees</CardDescription>
+            <CardDescription>You don&apos;t have permission to manage employees</CardDescription>
           </CardHeader>
         </Card>
       </div>

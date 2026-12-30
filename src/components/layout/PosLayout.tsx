@@ -89,7 +89,7 @@ export function PosLayout() {
     } catch {
       setHeldCount(0);
     }
-  }, [shift?.branch.id]);
+  }, [shift]);
 
   React.useEffect(() => {
     void refreshHeldCount();

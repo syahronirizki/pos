@@ -58,7 +58,7 @@ export default function RefundPage() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [toast]);
 
   // Search transactions
   React.useEffect(() => {
@@ -97,7 +97,7 @@ export default function RefundPage() {
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, toast]);
 
   const handleSelectTransaction = async (txn: TransactionRow) => {
     try {
@@ -173,7 +173,7 @@ export default function RefundPage() {
         <Card className="max-w-md text-center">
           <CardHeader>
             <CardTitle>Access Denied</CardTitle>
-            <CardDescription>You don't have permission to process refunds</CardDescription>
+            <CardDescription>You don&apos;t have permission to process refunds</CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild variant="outline">

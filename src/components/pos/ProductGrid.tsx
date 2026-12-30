@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import { usePosCart } from '@/hooks/usePosCart';
 import { formatCurrency } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -167,7 +168,7 @@ export function ProductGrid({ branchId, refreshKey = 0 }: { branchId: string; re
                 {/* Product Image */}
                 <div className="pos-product-card-image relative">
                   {product.image ? (
-                    <img src={product.image} alt={product.name} className="w-full h-full object-cover rounded-lg" />
+                    <Image src={product.image} alt={product.name} fill sizes="(max-width: 768px) 50vw, 240px" className="rounded-lg object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-muted">
                       <Package className="h-10 w-10 text-muted-foreground/50" />
