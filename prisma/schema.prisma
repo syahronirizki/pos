@@ -206,6 +206,7 @@ model Tenant {
   inventory            Inventory[]
   inventoryMovements   InventoryMovement[]
   stockTransfers       StockTransfer[]
+  stockOpnames         StockOpname[]
   purchaseOrders       PurchaseOrder[]
   transactions         Transaction[]
   payments             Payment[]
@@ -245,19 +246,20 @@ model Branch {
   stockTransfersIn  StockTransfer[]     @relation("DestinationBranch")
   purchaseOrders    PurchaseOrder[]
   InventoryMovement InventoryMovement[]
+  stockOpnames      StockOpname[]
 
   @@unique([tenantId, code])
   @@index([tenantId, isActive])
 }
 
 model Role {
-  id          String       @id @default(cuid())
+  id          String   @id @default(cuid())
   tenantId    String
   name        String
   description String?
-  isSystem    Boolean      @default(false)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employees   Employee[]
@@ -344,6 +346,8 @@ model Employee {
   refunds                Refund[]              @relation("RefundProcessedBy")
   notifications          Notification[]        @relation("NotificationEmployee")
   cancelledTransactions  Transaction[]         @relation("CancelledTransactions")
+  startedOpnames         StockOpname[]         @relation("StockOpnameStartedBy")
+  completedOpnames       StockOpname[]         @relation("StockOpnameCompletedBy")
 
   @@unique([tenantId, employeeCode])
   @@index([tenantId, branchId, isActive])
@@ -419,6 +423,7 @@ model Product {
   transactionItems   TransactionItem[]
   purchaseOrderItems PurchaseOrderItem[]
   StockTransferItem  StockTransferItem[]
+  opnameItems        OpnameItem[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -450,6 +455,7 @@ model ProductVariant {
   transactionItems   TransactionItem[]
   stockTransferItems StockTransferItem[]
   purchaseOrderItems PurchaseOrderItem[]
+  opnameItems        OpnameItem[]
 
   @@unique([productId, sku])
   @@unique([productId, barcode])
@@ -487,16 +493,67 @@ model Inventory {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch    Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  product   Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
-  variant   ProductVariant?     @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  movements InventoryMovement[]
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant     ProductVariant?     @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  movements   InventoryMovement[]
+  opnameItems OpnameItem[]
 
   @@unique([branchId, productId, variantId])
   @@index([tenantId, branchId])
   @@index([productId, variantId])
   @@index([quantity])
+}
+
+enum StockOpnameStatus {
+  STARTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model StockOpname {
+  id            String            @id @default(cuid())
+  tenantId      String
+  branchId      String
+  opnameNumber  String            @unique
+  status        StockOpnameStatus @default(STARTED)
+  startedAt     DateTime          @default(now())
+  completedAt   DateTime?
+  startedById   String
+  completedById String?
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  startedBy   Employee     @relation("StockOpnameStartedBy", fields: [startedById], references: [id], onDelete: Restrict)
+  completedBy Employee?    @relation("StockOpnameCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  items       OpnameItem[]
+
+  @@index([tenantId, branchId, status])
+}
+
+model OpnameItem {
+  id          String   @id @default(cuid())
+  opnameId    String
+  inventoryId String
+  productId   String
+  variantId   String?
+  expectedQty Decimal  @db.Decimal(15, 3)
+  actualQty   Decimal? @db.Decimal(15, 3)
+  variance    Decimal? @db.Decimal(15, 3)
+  notes       String?
+
+  opname    StockOpname     @relation(fields: [opnameId], references: [id], onDelete: Cascade)
+  inventory Inventory       @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([opnameId, inventoryId])
+  @@index([productId, variantId])
 }
 
 model InventoryMovement {
