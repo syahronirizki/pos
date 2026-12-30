@@ -60,17 +60,17 @@ export async function getInventory(params: {
   const sortBy = params.sortBy ?? 'name';
   const sortOrder = params.sortOrder ?? 'asc';
 
-  const orderBy: Record<string, string> = {};
+  const orderBy: Record<string, unknown> = {};
   if (sortBy === 'quantity') orderBy.quantity = sortOrder;
   else if (sortBy === 'value') {
     // Custom sort by inventory value (quantity * costPrice)
     // We'll handle this in memory after fetching
-  } else orderBy['product.name'] = sortOrder;
+  } else orderBy.product = { name: sortOrder };
 
   const [inventories, total] = await Promise.all([
     prisma.inventory.findMany({
       where,
-      orderBy: sortBy === 'value' ? { 'product.name': 'asc' } : orderBy,
+      orderBy: sortBy === 'value' ? { product: { name: 'asc' } } : orderBy,
       skip: (page - 1) * limit,
       take: limit,
       include: {
